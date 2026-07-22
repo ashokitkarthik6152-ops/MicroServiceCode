@@ -1,0 +1,28 @@
+# Infrastructure for the demo: message broker, distributed tracing, and the static frontend.
+# The Spring Boot services run on the host (see run-all.sh) and talk to these.
+services:
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    container_name: msdemo-rabbitmq
+    ports:
+      - "5672:5672"     # AMQP
+      - "15672:15672"   # management UI (guest/guest)
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  zipkin:
+    image: openzipkin/zipkin:3
+    container_name: msdemo-zipkin
+    ports:
+      - "9411:9411"     # tracing UI
+
+  frontend:
+    image: nginx:alpine
+    container_name: msdemo-frontend
+    ports:
+      - "3000:80"       # open http://localhost:3000
+    volumes:
+      - ./frontend:/usr/share/nginx/html:ro

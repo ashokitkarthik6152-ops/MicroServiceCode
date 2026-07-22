@@ -1,0 +1,94 @@
+# Full stack: builds and runs ALL services + infra in one command.
+#   docker compose -f docker-compose.full.yml up --build
+# Designed to run on a single host (local Docker Desktop or one cloud VM).
+# Each service overrides the localhost URLs from its application.yml with
+# container-network hostnames via environment variables (Spring relaxed binding).
+services:
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    ports: ["5672:5672", "15672:15672"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  zipkin:
+    image: openzipkin/zipkin:3
+    ports: ["9411:9411"]
+
+  discovery-server:
+    build: { context: ., args: { MODULE: discovery-server } }
+    ports: ["8761:8761"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8761/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  config-server:
+    build: { context: ., args: { MODULE: config-server } }
+    ports: ["8888:8888"]
+    environment:
+      SPRING_CLOUD_CONFIG_SERVER_NATIVE_SEARCHLOCATIONS: "file:/config-repo"
+    volumes:
+      - ./config-repo:/config-repo:ro
+    depends_on: [discovery-server]
+
+  api-gateway:
+    build: { context: ., args: { MODULE: api-gateway } }
+    ports: ["8085:8085"]
+    environment:
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: "http://discovery-server:8761/eureka/"
+      SPRING_CONFIG_IMPORT: "optional:configserver:http://config-server:8888"
+      MANAGEMENT_ZIPKIN_TRACING_ENDPOINT: "http://zipkin:9411/api/v2/spans"
+    depends_on: [discovery-server]
+
+  auth-service:
+    build: { context: ., args: { MODULE: auth-service } }
+    ports: ["8081:8081"]
+    environment:
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: "http://discovery-server:8761/eureka/"
+      SPRING_CONFIG_IMPORT: "optional:configserver:http://config-server:8888"
+      MANAGEMENT_ZIPKIN_TRACING_ENDPOINT: "http://zipkin:9411/api/v2/spans"
+    depends_on: [discovery-server]
+
+  product-service:
+    build: { context: ., args: { MODULE: product-service } }
+    ports: ["8082:8082"]
+    environment:
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: "http://discovery-server:8761/eureka/"
+      SPRING_CONFIG_IMPORT: "optional:configserver:http://config-server:8888"
+      MANAGEMENT_ZIPKIN_TRACING_ENDPOINT: "http://zipkin:9411/api/v2/spans"
+    depends_on: [discovery-server]
+
+  order-service:
+    build: { context: ., args: { MODULE: order-service } }
+    ports: ["8083:8083"]
+    environment:
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: "http://discovery-server:8761/eureka/"
+      SPRING_CONFIG_IMPORT: "optional:configserver:http://config-server:8888"
+      MANAGEMENT_ZIPKIN_TRACING_ENDPOINT: "http://zipkin:9411/api/v2/spans"
+      SPRING_RABBITMQ_HOST: "rabbitmq"
+    depends_on:
+      rabbitmq: { condition: service_healthy }
+      discovery-server: { condition: service_started }
+
+  notification-service:
+    build: { context: ., args: { MODULE: notification-service } }
+    ports: ["8084:8084"]
+    environment:
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: "http://discovery-server:8761/eureka/"
+      SPRING_CONFIG_IMPORT: "optional:configserver:http://config-server:8888"
+      MANAGEMENT_ZIPKIN_TRACING_ENDPOINT: "http://zipkin:9411/api/v2/spans"
+      SPRING_RABBITMQ_HOST: "rabbitmq"
+    depends_on:
+      rabbitmq: { condition: service_healthy }
+      discovery-server: { condition: service_started }
+
+  frontend:
+    image: nginx:alpine
+    ports: ["3000:80"]
+    volumes:
+      - ./frontend:/usr/share/nginx/html:ro
+    depends_on: [api-gateway]

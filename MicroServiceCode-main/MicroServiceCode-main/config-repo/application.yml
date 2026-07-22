@@ -1,0 +1,23 @@
+# Shared configuration served by config-server to every service.
+# This demonstrates centralized config: change something here once and all
+# services pick it up (on restart / actuator refresh) instead of editing each app.
+management:
+  tracing:
+    sampling:
+      probability: 1.0            # sample 100% of requests for the classroom demo
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,circuitbreakers
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+  instance:
+    prefer-ip-address: true
+
+# Common message log pattern with trace + span ids (request tracing demo).
+logging:
+  pattern:
+    level: "%5p [${spring.application.name:},%X{traceId:-},%X{spanId:-}]"

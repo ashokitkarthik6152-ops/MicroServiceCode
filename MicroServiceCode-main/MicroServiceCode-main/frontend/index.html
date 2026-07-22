@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Microservices Teaching Console</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header>
+    <h1>Microservices Teaching Console</h1>
+    <div id="session">
+      <span id="whoami">Not logged in</span>
+      <button id="logoutBtn" class="ghost" hidden>Logout</button>
+    </div>
+  </header>
+
+  <nav id="tabs">
+    <button data-tab="login" class="active">Login</button>
+    <button data-tab="products">Products</button>
+    <button data-tab="orders">Orders</button>
+    <button data-tab="notifications">Notifications</button>
+    <button data-tab="concepts">Concepts</button>
+  </nav>
+
+  <main>
+    <!-- LOGIN -->
+    <section id="login" class="tab active">
+      <h2>1. Authentication</h2>
+      <p class="hint">Log in to get a JWT. The token is sent to the gateway on every call; the gateway verifies it (authentication) and forwards your roles (authorization).</p>
+      <div class="row">
+        <button class="chip" onclick="fillLogin('user','user123')">user / user123 (ROLE_USER)</button>
+        <button class="chip" onclick="fillLogin('admin','admin123')">admin / admin123 (ROLE_ADMIN)</button>
+      </div>
+      <form id="loginForm">
+        <input id="username" placeholder="username" autocomplete="username" />
+        <input id="password" placeholder="password" type="password" autocomplete="current-password" />
+        <button type="submit">Login</button>
+      </form>
+      <pre id="loginOut" class="output"></pre>
+    </section>
+
+    <!-- PRODUCTS -->
+    <section id="products" class="tab">
+      <h2>2. Products <span class="tag">authorization demo</span></h2>
+      <p class="hint">Any logged-in user can read. Creating/deleting requires ROLE_ADMIN — log in as <code>user</code> to see a 403, then as <code>admin</code>.</p>
+      <div class="row">
+        <button onclick="loadProducts()">Refresh</button>
+        <input id="pName" placeholder="new product name" />
+        <input id="pPrice" placeholder="price" type="number" />
+        <button onclick="createProduct()">Create (admin)</button>
+      </div>
+      <div id="productList" class="cards"></div>
+      <pre id="productOut" class="output"></pre>
+    </section>
+
+    <!-- ORDERS -->
+    <section id="orders" class="tab">
+      <h2>3. Orders <span class="tag">service-to-service + messaging</span></h2>
+      <p class="hint">order-service calls product-service (protected by a circuit breaker) then publishes an <code>OrderCreated</code> event to RabbitMQ.</p>
+      <div class="row">
+        <input id="oProductId" placeholder="product id (e.g. p1)" value="p1" />
+        <input id="oQty" placeholder="qty" type="number" value="1" />
+        <button onclick="createOrder()">Place order</button>
+        <button onclick="loadOrders()">Refresh</button>
+      </div>
+      <div id="orderList" class="cards"></div>
+      <pre id="orderOut" class="output"></pre>
+    </section>
+
+    <!-- NOTIFICATIONS -->
+    <section id="notifications" class="tab">
+      <h2>4. Notifications <span class="tag">async queue consumer</span></h2>
+      <p class="hint">notification-service consumed the messages from RabbitMQ. Place an order, then refresh here.</p>
+      <button onclick="loadNotifications()">Refresh</button>
+      <div id="notifList" class="cards"></div>
+      <pre id="notifOut" class="output"></pre>
+    </section>
+
+    <!-- CONCEPTS -->
+    <section id="concepts" class="tab">
+      <h2>System Design Concepts — Live Map</h2>
+      <div class="cards">
+        <div class="concept"><h3>Service Discovery</h3><p>Eureka registry. Open <a href="http://localhost:8761" target="_blank">:8761</a>.</p></div>
+        <div class="concept"><h3>API Gateway</h3><p>Single entry at :8080 routes to all services and adds cross-cutting concerns.</p></div>
+        <div class="concept"><h3>Authentication</h3><p>JWT issued by auth-service, verified at the gateway.</p></div>
+        <div class="concept"><h3>Authorization</h3><p>Roles inside the JWT gate admin-only actions.</p></div>
+        <div class="concept"><h3>Request Tracing</h3><p>Micrometer + Zipkin. Open <a href="http://localhost:9411" target="_blank">:9411</a> and follow one traceId across services.</p></div>
+        <div class="concept"><h3>Fault Tolerance</h3><p>Resilience4j circuit breaker + retry + fallback. Stop product-service, place an order, and watch the fallback kick in.</p></div>
+        <div class="concept"><h3>Messaging Queue</h3><p>RabbitMQ. Open the management UI at <a href="http://localhost:15672" target="_blank">:15672</a> (guest/guest).</p></div>
+        <div class="concept"><h3>Centralized Config</h3><p>Config server at :8888 serves shared config to every service.</p></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
